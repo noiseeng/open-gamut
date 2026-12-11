@@ -200,6 +200,7 @@ namespace lac
 			int32_t	 length	   = 0;
 			int32_t	 delay	   = 0;
 			uint16_t direction = CENTER;
+			bool	 hold	   = false;
 		};
 
 		row_t	 row	 = gamut_open_method::rounds();
@@ -298,7 +299,15 @@ namespace lac
 			if(place == ctl.bells)
 			{
 				place = 0;
-				next_row(ctl);
+				if(ctl.hold)
+				{
+					to_rounds();
+					elapsed = 0;
+				}
+				else
+				{
+					next_row(ctl);
+				}
 			}
 		}
 
@@ -366,7 +375,9 @@ namespace lac
 		mode_t	 mode	= MODE_CANON;
 
 		std::array<gamut_open_ringer, LANES> ringers;
-		std::array<bool, LANES>				 ringing = {};
+		std::array<bool, LANES>				 ringing	 = {};
+		bool								 last_hold	 = false;
+		int32_t								 held_clocks = 0;
 
 		static constexpr int32_t get_note(int32_t root, int32_t form, int32_t bells, int32_t bell)
 		{
@@ -400,7 +411,7 @@ namespace lac
 		}
 
 		constexpr ctl_t get_ctl(const gamut_inp& in, int32_t lane) const
-		{ return {method, bells, length, get_delay(mode, length, bells, lane), in.direction}; }
+		{ return {method, bells, length, get_delay(mode, length, bells, lane), in.direction, in.reset_gate}; }
 
 		constexpr void restart()
 		{
@@ -432,6 +443,16 @@ namespace lac
 			{
 				restart();
 			}
+
+			if(!in.reset_gate && last_hold)
+			{
+				if(held_clocks >= 2)
+				{
+					restart();
+				}
+				held_clocks = 0;
+			}
+			last_hold = in.reset_gate;
 		}
 
 		constexpr void strike(gamut_out& out, int32_t lane, int32_t bell)
@@ -491,11 +512,13 @@ namespace lac
 			feed(in);
 
 			const int32_t clocks = mode == MODE_SPLIT ? 1 : LANES;
+			bool		  rang	 = false;
 
 			for(int32_t i = 0; i < clocks; i++)
 			{
 				if(in.trigs[i] == 1)
 				{
+					rang = true;
 					ring_lane(in, out, i);
 				}
 			}
@@ -503,6 +526,11 @@ namespace lac
 			for(int32_t i = 0; i < LANES; i++)
 			{
 				out.gate[i] = ringing[i] && in.gates[mode == MODE_SPLIT ? 0 : i];
+			}
+
+			if(in.reset_gate && rang)
+			{
+				held_clocks++;
 			}
 
 			write_status(out);

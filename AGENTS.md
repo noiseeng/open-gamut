@@ -77,8 +77,7 @@ the controls.
   covers. A change to one of them while the tenor is not last returns to rounds.
 - `is_call_change` marks where a call is decided: before the end of a lead, or twice in a Stedman lead. Stedman
   on 5 working bells has singles in the middle of a six and no bobs.
-- A method or call change takes effect at the next lead; a bell count or mode change, or a reset, restarts in
-  rounds. So does turning the length to infinite in Canon, which is what spaces the lanes apart.
+- A method or call change takes effect at the next lead; a bell count or mode change, or a reset, restarts in rounds. So does turning the length to infinite in Canon, which is what spaces the lanes apart. While `reset_gate` is high every ringer holds rounds: `place` advances, `elapsed`, `change` and `row` stay pinned; the rising edge restarts, and the falling edge restarts only if a second clock rang while held (`held_clocks >= 2`).
 - Calls are a hash of a count of call positions, so they are the same in every lane and after every restart or forced
   return to rounds. A touch that comes round by itself at infinite length carries on counting.
 - `LENGTHS` is in rows, 0 being infinite: at infinite length nothing forces a return to rounds.

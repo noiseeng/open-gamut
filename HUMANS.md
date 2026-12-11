@@ -146,7 +146,7 @@ Rounds is the bells from highest (the treble) to lowest (the tenor).
 | Count | how the lanes share the ringing: Canon, Split or Row, left to right |
 | M/M/S, Scale | CV for Maj/Min/Sym and for the method |
 | In 1–4 | clocks |
-| Reset | jack or button: rounds on the next clock |
+| Reset | jack or button: rounds on the next clock. A gate into the jack holds rounds while it is high; if a second clock rang while it was held, the next clock after it falls starts again from rounds, as after a reset. A pulse spanning a single clock acts as a plain reset. While held, Canon rings rounds on each lane's own clock, Split deals the rounds bells across the lanes, and Row plays the rounds chord. The button never holds |
 | CV Out, Trig Out 1–4 | the bells |
 | LEDs 1–4 | the bell each lane last rang, red for the treble |
 | Scale LED | method: green Stedman or Plain Hunt, blue Plain Bob, red Grandsire |

@@ -4,6 +4,7 @@
 
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { loadBuildConfig } from "./buildArgs.ts";
 import { exec } from "./exec.ts";
 import {
   downloadConfirmed,
@@ -13,11 +14,12 @@ import {
   jlinkTool,
   jlinkVersion,
   notFoundMessage,
+  probeTarget,
   rttArgs,
 } from "./jlinkArgs.ts";
 import type { JLinkEnv } from "./jlinkArgs.ts";
 import { isMain } from "./isMain.ts";
-import { scratchDir } from "./tools.ts";
+import { REPO_ROOT, scratchDir } from "./tools.ts";
 
 export function hostJLinkEnv(): JLinkEnv {
   return {
@@ -66,6 +68,12 @@ export async function rttJLink(dir: string, device: string, out: (text: string) 
 }
 
 if (isMain(import.meta.url)) {
+  try {
+    probeTarget(loadBuildConfig(REPO_ROOT).jlinkDevice);
+  } catch (e: any) {
+    process.stderr.write(`${e.message}\n`);
+    process.exit(1);
+  }
   const env = hostJLinkEnv();
   const dir = findJLinkDir(env);
   if (dir === undefined) {

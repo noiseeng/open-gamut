@@ -19,7 +19,8 @@ namespace lac
 		void (*usb_recv)(void* ctx, uint32_t ep, uint32_t count, const uint8_t* data);
 		void (*usb_sent)(void* ctx, uint32_t ep, uint32_t count);
 		void (*usb_reset)(void* ctx);
-		void (*usb_sof)(void* ctx) = nullptr;
+		void (*usb_sof)(void* ctx)														 = nullptr;
+		uint32_t (*usb_iso_in)(void* ctx, uint32_t ep, uint32_t max_size, uint8_t* data) = nullptr;
 
 		constexpr void recv(uint32_t ep, uint32_t count, const uint8_t* data) { usb_recv(context, ep, count, data); }
 
@@ -36,5 +37,8 @@ namespace lac
 				usb_sof(context);
 			}
 		}
+
+		constexpr uint32_t iso_in(uint32_t ep, uint32_t max_size, uint8_t* data)
+		{ return usb_iso_in ? usb_iso_in(context, ep, max_size, data) : 0; }
 	};
 } // namespace lac

@@ -23,9 +23,9 @@ namespace lac
 		void* callback_ctx			 = nullptr;
 		void (*on_detach)(void* ctx) = nullptr;
 
-		uint8_t state = ST_APP_IDLE;
+		alignas(4) uint8_t state = ST_APP_IDLE;
 
-		uint8_t status_response[6] = {};
+		alignas(4) uint8_t status_response[6] = {};
 
 		constexpr void cancel_data() {}
 

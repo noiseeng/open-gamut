@@ -5,12 +5,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { binPath } from "./buildArgs.ts";
+import { binPath, DEFAULT_FLASH_ADDRESS } from "./buildArgs.ts";
 import { compareImages, isRuntimeDfu, parseDfuAlternates, parseLayout, sectorsToErase, segmentAt } from "./dfuse.ts";
 import type { Segment } from "./dfuse.ts";
 
 const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
-const FLASH_BASE = 0x08000000;
 const CONTROL_TIMEOUT_MS = 5000;
 const REENUMERATE_TIMEOUT_MS = 15_000;
 
@@ -72,8 +71,15 @@ export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function hex4(n: number): string {
+export function hex4(n: number): string {
   return n.toString(16).padStart(4, "0");
+}
+
+export function pickRuntime<T extends { runtime: boolean; dev: { productId: number } }>(
+  devices: readonly T[],
+  pids: number[] | undefined,
+): T | undefined {
+  return devices.find((d) => d.runtime && (pids === undefined || pids.includes(d.dev.productId)));
 }
 
 function setup(bmType: number, request: number, value: number, index: number): USBControlTransferParameters {
@@ -352,8 +358,8 @@ async function openCandidates(host: UsbHost): Promise<DfuDevice[]> {
   return opened;
 }
 
-function flashInterface(dfu: DfuDevice): DfuInterface | undefined {
-  return dfu.interfaces.find((i) => i.transferSize > 0 && segmentAt(i.segments, FLASH_BASE)?.erasable);
+function flashInterface(dfu: DfuDevice, address: number): DfuInterface | undefined {
+  return dfu.interfaces.find((i) => i.transferSize > 0 && segmentAt(i.segments, address)?.erasable);
 }
 
 export async function listDevices(host: UsbHost): Promise<void> {
@@ -369,32 +375,33 @@ export async function listDevices(host: UsbHost): Promise<void> {
   }
 }
 
-async function waitForBootloader(host: UsbHost): Promise<DfuDevice> {
+async function waitForBootloader(host: UsbHost, address: number): Promise<DfuDevice> {
   const deadline = Date.now() + REENUMERATE_TIMEOUT_MS;
   while (Date.now() < deadline) {
     await sleep(500);
     for (const dfu of await openCandidates(host)) {
-      if (!dfu.runtime && flashInterface(dfu)) return dfu;
+      if (!dfu.runtime && flashInterface(dfu, address)) return dfu;
       dfu.close();
     }
   }
   throw new Error(
-    `no DFU bootloader with internal flash at 0x${FLASH_BASE.toString(16)} appeared within ` +
+    `no DFU bootloader with flash at 0x${address.toString(16)} appeared within ` +
       `${REENUMERATE_TIMEOUT_MS / 1000}s after detach`,
   );
 }
 
-async function findFlashTarget(host: UsbHost): Promise<DfuDevice> {
+export async function findFlashTarget(host: UsbHost, address: number, pids?: number[]): Promise<DfuDevice> {
   const all = await openCandidates(host);
-  const bootloader = all.find((d) => !d.runtime && flashInterface(d));
-  const runtime = bootloader ? undefined : all.find((d) => d.runtime);
+  const bootloader = all.find((d) => !d.runtime && flashInterface(d, address));
+  const runtime = bootloader ? undefined : pickRuntime(all, pids);
   for (const d of all) if (d !== bootloader && d !== runtime) d.close();
   if (bootloader) return bootloader;
   if (!runtime) {
-    throw new Error(
-      `no DFU device with internal flash at 0x${FLASH_BASE.toString(16)} found: connect the module over USB ` +
-        `(or hold its bootloader button) and retry; --list shows what is visible`,
-    );
+    const msg =
+      `no DFU device with flash at 0x${address.toString(16)} found: connect the module over USB ` +
+      `(or hold its bootloader button) and retry; --list shows what is visible`;
+    if (pids !== undefined) throw new Error(msg + ` with USB PID ${pids.map(hex4).join(" or ")}`);
+    throw new Error(msg);
   }
   console.log(`detaching ${runtime.label} into its bootloader...`);
   await runtime.claim(runtime.interfaces.find((i) => i.protocol === 1)!);
@@ -404,7 +411,7 @@ async function findFlashTarget(host: UsbHost): Promise<DfuDevice> {
     void 0;
   }
   runtime.close();
-  return waitForBootloader(host);
+  return waitForBootloader(host, address);
 }
 
 export function findImage(config: string, name: string): string {
@@ -420,7 +427,7 @@ export function busAddress(dev: { bus?: string; address?: number }): string {
   return `${dev.bus}/${dev.address}`;
 }
 
-async function waitForDetach(host: UsbHost, at: string): Promise<void> {
+export async function waitForDetach(host: UsbHost, at: string): Promise<void> {
   const deadline = Date.now() + REENUMERATE_TIMEOUT_MS;
   while (Date.now() < deadline) {
     const present = (await host.getDevices()).some((d) => busAddress(d as UsbDevice) === at);
@@ -430,20 +437,25 @@ async function waitForDetach(host: UsbHost, at: string): Promise<void> {
   throw new Error(`the module was flashed but did not restart within ${REENUMERATE_TIMEOUT_MS / 1000}s`);
 }
 
-export async function flashImage(host: UsbHost, path: string): Promise<void> {
+export async function flashImage(
+  host: UsbHost,
+  path: string,
+  address: number = DEFAULT_FLASH_ADDRESS,
+  pids?: number[],
+): Promise<void> {
   const image = readFileSync(path);
   console.log(`${path}: ${image.length} bytes`);
-  const dfu = await findFlashTarget(host);
+  const dfu = await findFlashTarget(host, address, pids);
   const at = busAddress(dfu.dev);
   try {
-    const target = flashInterface(dfu)!;
+    const target = flashInterface(dfu, address)!;
     await dfu.claim(target);
     await dfu.toIdle();
-    await dfu.write(FLASH_BASE, image);
+    await dfu.write(address, image);
     await dfu.toIdle();
-    await dfu.verify(FLASH_BASE, image);
+    await dfu.verify(address, image);
     console.log("verified; starting firmware");
-    await dfu.leave(FLASH_BASE);
+    await dfu.leave(address);
   } finally {
     dfu.close();
   }

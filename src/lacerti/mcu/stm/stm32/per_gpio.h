@@ -187,9 +187,6 @@ namespace lac
 		}
 	}
 
-	template <typename a_t, typename b_t>
-	constexpr bool gpio_same_pin = a_t::PORT == b_t::PORT && a_t::BIT == b_t::BIT;
-
 	template <typename... pins_t>
 	consteval bool gpio_distinct_pins()
 	{

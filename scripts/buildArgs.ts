@@ -17,8 +17,8 @@ export interface ConfigVariant {
 }
 
 export interface BuildConfig {
-  jlinkDevice: string;
-  openocdTarget: string;
+  jlinkDevice?: string;
+  openocdTarget?: string;
   includeDirs: string[];
   defines: string[];
   std: string;
@@ -29,6 +29,74 @@ export interface BuildConfig {
   linkLibs: string[];
   configs: Record<string, ConfigVariant>;
   firmwares: FirmwareConfig[];
+  flashAddress?: string;
+  bootHeader?: boolean;
+  m4?: M4Config;
+  usbPid?: string[];
+}
+
+export interface M4Config {
+  sources: string[];
+  cpuFlags: string[];
+  linkerScript: string;
+  extraSources: Record<string, string[]>;
+}
+
+export const DEFAULT_FLASH_ADDRESS = 0x08000000;
+
+export function flashAddress(config: BuildConfig): number {
+  return config.flashAddress === undefined ? DEFAULT_FLASH_ADDRESS : Number(config.flashAddress);
+}
+
+export function usbPids(config: BuildConfig): number[] | undefined {
+  if (config.usbPid === undefined) return undefined;
+  const pids: number[] = [];
+  for (const entry of config.usbPid) {
+    const n = Number(entry);
+    if (!Number.isInteger(n) || n < 0 || n > 0xffff) {
+      throw new Error(`build.json usbPid "${entry}" is not a USB product ID (cwd ${process.cwd()})`);
+    }
+    pids.push(n);
+  }
+  return pids;
+}
+
+export interface BuildTarget {
+  config: BuildConfig;
+  firmware: FirmwareConfig;
+}
+
+export function m4Target(config: BuildConfig, name: string): BuildTarget | undefined {
+  const { m4, ...base } = config;
+  if (m4 === undefined) return undefined;
+  const variant = { ...variantOf(config, name), extraSources: m4.extraSources[name] ?? [] };
+  return {
+    config: {
+      ...base,
+      cpuFlags: m4.cpuFlags,
+      linkerScript: m4.linkerScript,
+      configs: { [name]: variant },
+      bootHeader: false,
+    },
+    firmware: { name: "m4", sources: m4.sources },
+  };
+}
+
+export function genDir(name: string, firmware: FirmwareConfig): string {
+  return `${buildDir(name, firmware)}/gen`;
+}
+
+export function m4ImageHeader(firmware: FirmwareConfig): string {
+  return `mp1_m4_image_${basename(firmware.sources[0]!, ".cpp")}.h`;
+}
+
+export function withM4Image(config: BuildConfig, name: string, firmware: FirmwareConfig): BuildTarget {
+  if (config.m4 === undefined) return { config, firmware };
+  const gen = genDir(name, firmware);
+  return {
+    config: { ...config, includeDirs: [...config.includeDirs, gen] },
+    firmware: { ...firmware, sources: [...firmware.sources, `${gen}/mp1_m4_image.cpp`] },
+  };
 }
 
 export const DEFAULT_CONFIG = "ship";

@@ -30,6 +30,9 @@ namespace lac
 		template <typename usb_t>
 		void on_sof(usb_t *)
 		{}
+		template <typename usb_t>
+		constexpr uint32_t on_iso_in(usb_t *, uint32_t, uint32_t, uint8_t *)
+		{ return 0; }
 	};
 	static_assert(std::is_empty_v<usb_audio_handler_none>);
 } // namespace lac

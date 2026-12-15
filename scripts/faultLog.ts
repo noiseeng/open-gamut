@@ -48,6 +48,41 @@ const MMARVALID = 7;
 const BFARVALID = 15;
 const HFSR_VECTTBL = 1;
 
+const FSR_CAUSES = new Map<number, string>([
+  [0x01, "unaligned access"],
+  [0x03, "access flag fault"],
+  [0x06, "access flag fault"],
+  [0x05, "access to unmapped memory"],
+  [0x07, "access to unmapped memory"],
+  [0x08, "bus error"],
+  [0x09, "domain fault"],
+  [0x0b, "domain fault"],
+  [0x0d, "access the MMU forbids"],
+  [0x0f, "access the MMU forbids"],
+  [0x16, "bus error on a buffered write (the pc is past it)"],
+]);
+const FSR_ASYNC = 0x16;
+const FSR_WNR = 1 << 11;
+
+function fsrStatus(fsr: number): number {
+  return (fsr & 0xf) | ((fsr >> 6) & 0x10);
+}
+
+function fsrCause(fsr: number): string {
+  return FSR_CAUSES.get(fsrStatus(fsr)) ?? `fault status ${hex(fsr)}`;
+}
+
+function abortCause(f: Map<string, number>): string {
+  const dfsr = f.get("dfsr");
+  const ifsr = f.get("ifsr");
+  if (dfsr !== undefined) {
+    if (fsrStatus(dfsr) === FSR_ASYNC) return fsrCause(dfsr);
+    return `${fsrCause(dfsr)} ${dfsr & FSR_WNR ? "writing" : "reading"} ${hex(f.get("dfar") ?? 0)}`;
+  }
+  if (ifsr !== undefined) return `instruction fetch: ${fsrCause(ifsr)} at ${hex(f.get("ifar") ?? 0)}`;
+  return "undefined instruction: a failed assert or bug::abort()";
+}
+
 function exact(value: number): number {
   return (value & ~1) >>> 0;
 }
@@ -102,6 +137,7 @@ export function faultQueries(line: string): FaultQuery[] {
 export function faultSummary(line: string): string | undefined {
   if (line.trim().split(/\s+/)[0] !== "hardfault") return undefined;
   const f = fields(line);
+  if (!f.has("cfsr")) return `crash: ${abortCause(f)}`;
   const cfsr = f.get("cfsr") ?? 0;
   const hfsr = f.get("hfsr") ?? 0;
   const causes: string[] = [];

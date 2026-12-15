@@ -3,23 +3,28 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   binPath,
   buildDir,
   compileArgs,
   compileCommands,
+  genDir,
   linkArgs,
   loadBuildConfig,
+  m4ImageHeader,
+  m4Target,
   objcopyArgs,
   parseBuildCli,
   parseSystemIncludes,
   sizeArgs,
   sourcesOf,
   variantOf,
+  withM4Image,
 } from "./buildArgs.ts";
 import type { BuildConfig, CompileCommand, FirmwareConfig } from "./buildArgs.ts";
+import { applyBootHeader, encodeMp1M4ImageHeader, encodeMp1M4ImageSource } from "./mp1Image.ts";
 import { REPO_ROOT, toolPath } from "./tools.ts";
 
 interface RunResult {
@@ -61,8 +66,27 @@ async function buildFirmware(config: BuildConfig, name: string, firmware: Firmwa
   );
   process.stdout.write(await step(gxx, linkArgs(config, name, firmware)));
   await step(objcopy, objcopyArgs(name, firmware));
+  if (config.bootHeader) {
+    const bin = join(REPO_ROOT, binPath(name, firmware));
+    writeFileSync(bin, applyBootHeader(readFileSync(bin)));
+  }
   process.stdout.write(await step(size, sizeArgs(name, firmware)));
   process.stdout.write(`${binPath(name, firmware)}\n`);
+}
+
+async function buildWithM4(config: BuildConfig, name: string, firmware: FirmwareConfig): Promise<void> {
+  const m4 = m4Target(config, name);
+  if (m4 !== undefined) {
+    await buildFirmware(m4.config, name, m4.firmware);
+    const image = readFileSync(join(REPO_ROOT, binPath(name, m4.firmware)));
+    const gen = join(REPO_ROOT, genDir(name, firmware));
+    const header = m4ImageHeader(firmware);
+    mkdirSync(gen, { recursive: true });
+    writeFileSync(join(gen, header), encodeMp1M4ImageHeader(image));
+    writeFileSync(join(gen, "mp1_m4_image.cpp"), encodeMp1M4ImageSource(image, header));
+  }
+  const target = withM4Image(config, name, firmware);
+  await buildFirmware(target.config, name, target.firmware);
 }
 
 function systemIncludes(config: BuildConfig, cxx: string): string[] {
@@ -77,9 +101,10 @@ function systemIncludes(config: BuildConfig, cxx: string): string[] {
 
 function writeCompileCommands(config: BuildConfig, name: string, firmwares: FirmwareConfig[]): void {
   const compiler = { c: toolPath("gcc", "bin/arm-none-eabi-gcc"), cxx: toolPath("gcc", "bin/arm-none-eabi-g++") };
-  const includes = systemIncludes(config, compiler.cxx);
-  const commands: CompileCommand[] = firmwares.flatMap((f) =>
-    compileCommands(REPO_ROOT, config, name, f, compiler, includes),
+  const m4 = m4Target(config, name);
+  const targets = [...firmwares.map((f) => withM4Image(config, name, f)), ...(m4 === undefined ? [] : [m4])];
+  const commands: CompileCommand[] = targets.flatMap((t) =>
+    compileCommands(REPO_ROOT, t.config, name, t.firmware, compiler, systemIncludes(t.config, compiler.cxx)),
   );
   writeFileSync(join(REPO_ROOT, "compile_commands.json"), `${JSON.stringify(commands, null, 2)}\n`);
 }
@@ -97,7 +122,7 @@ async function main(): Promise<void> {
   }
   writeCompileCommands(config, cli.config, config.firmwares);
   for (const firmware of config.firmwares)
-    if (cli.names.length === 0 || cli.names.includes(firmware.name)) await buildFirmware(config, cli.config, firmware);
+    if (cli.names.length === 0 || cli.names.includes(firmware.name)) await buildWithM4(config, cli.config, firmware);
 }
 
 await main();

@@ -81,9 +81,9 @@ namespace lac
 		void* callback_ctx			 = nullptr;
 		void (*on_detach)(void* ctx) = nullptr;
 
-		uint8_t	 state	  = ST_IDLE;
-		uint8_t	 bstatus  = OK;
-		uint32_t addr_ptr = 0;
+		alignas(4) uint8_t state = ST_IDLE;
+		uint8_t	 bstatus		 = OK;
+		uint32_t addr_ptr		 = 0;
 
 		bool detach_seen = false;
 
@@ -94,7 +94,7 @@ namespace lac
 
 		volatile bool op_failed = false;
 
-		status_pkt status_response = {};
+		alignas(4) status_pkt status_response = {};
 
 		void init(const usb_dfu_sink& s, uint32_t base, uint32_t fsize, uint32_t gran, uint32_t rbase = 0, uint32_t rsize = 0)
 		{
@@ -265,8 +265,8 @@ namespace lac
 
 			if(block == 0)
 			{
-				static const uint8_t cmds[] = {0x00, CMD_SET_ADDR, CMD_ERASE_SEC};
-				uint32_t			 n		= length < sizeof(cmds) ? length : (uint32_t)sizeof(cmds);
+				alignas(4) static const uint8_t cmds[] = {0x00, CMD_SET_ADDR, CMD_ERASE_SEC};
+				uint32_t						n	   = length < sizeof(cmds) ? length : (uint32_t)sizeof(cmds);
 				usb->send(0, n, cmds, "dfu getcmds");
 				return;
 			}
@@ -296,7 +296,7 @@ namespace lac
 			}
 
 			const uint8_t* p = sink.read(sink.ctx, addr, n);
-			if(!p)
+			if(!p || ((uintptr_t)p & 3) != 0)
 			{
 				usb->send(0, 0, nullptr, "dfu upload none");
 				return;

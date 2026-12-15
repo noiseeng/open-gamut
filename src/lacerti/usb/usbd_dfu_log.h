@@ -94,17 +94,17 @@ namespace lac
 		constexpr static bool					COMPOSITE_WINUSB = true;
 		constexpr static std::array<uint8_t, 2> WINUSB_IFACES	 = {0, USBD_LOG_IFACE};
 
-		constexpr static usbd_device						   dev		  = DEV;
-		constexpr static uint8_t							   ALTS		  = usbd_dfu_alt_count<layout_t>;
-		constexpr static uint16_t							   MAX_PACKET = USBD_LOG_MAX_PACKET;
-		constexpr static usbd_dfu_log_config<ALTS, MAX_PACKET> conf		  = {};
-		constexpr static const char16_t*					   cstr_if0	  = layout_t::descriptor;
-		constexpr static const char16_t*					   cstr_if1	  = usbd_dfu_options_descriptor<layout_t>();
-		constexpr static const char16_t*					   cstr_log	  = u"Log";
-		constexpr static usbd_string_const<cstr_if0>		   str_if0	  = {};
-		constexpr static usbd_string_const<cstr_if1>		   str_if1	  = {};
-		constexpr static usbd_string_const<cstr_log>		   str_log	  = {};
-		constexpr static usbd_descriptors					   desc		  = {&dev, {&conf.config, 0, 0, 0}, 1};
+		alignas(4) constexpr static usbd_device dev							   = DEV;
+		constexpr static uint8_t  ALTS										   = usbd_dfu_alt_count<layout_t>;
+		constexpr static uint16_t MAX_PACKET								   = USBD_LOG_MAX_PACKET;
+		alignas(4) constexpr static usbd_dfu_log_config<ALTS, MAX_PACKET> conf = {};
+		constexpr static const char16_t* cstr_if0							   = layout_t::descriptor;
+		constexpr static const char16_t* cstr_if1							   = usbd_dfu_options_descriptor<layout_t>();
+		constexpr static const char16_t* cstr_log							   = u"Log";
+		alignas(4) constexpr static usbd_string_const<cstr_if0> str_if0		   = {};
+		alignas(4) constexpr static usbd_string_const<cstr_if1> str_if1		   = {};
+		alignas(4) constexpr static usbd_string_const<cstr_log> str_log		   = {};
+		constexpr static usbd_descriptors desc								   = {&dev, {&conf.config, 0, 0, 0}, 1};
 
 		template <class usb_t>
 		void init(usb_t& usb)
@@ -128,15 +128,19 @@ namespace lac
 		constexpr static uint16_t				MAX_PACKET		 = HIGH_SPEED ? USBD_LOG_MAX_PACKET_HS : FS_MAX_PACKET;
 		constexpr static uint8_t				LOG_EP			 = USBD_LOG_EP;
 
-		constexpr static usbd_device	dev	 = DEV;
-		constexpr static usbd_qualifier qual = {
+		alignas(4) constexpr static usbd_device dev		= DEV;
+		alignas(4) constexpr static usbd_qualifier qual = {
 			.bcdUSB				= USBD_VER_2_0,
 			.bMaxPacketSize		= 64,
 			.bNumConfigurations = 1,
 		};
-		constexpr static usbd_dfu_runtime_log_config<MAX_PACKET> conf	  = {};
-		constexpr static const char16_t*						 cstr_log = u"Log";
-		constexpr static usbd_string_const<cstr_log>			 str_log  = {};
+		alignas(4) constexpr static usbd_dfu_runtime_log_config<MAX_PACKET> conf = {};
+		static_assert(conf.dfu_iface.bInterfaceClass == USBD_CLASS_APP_SPEC && conf.dfu_iface.bInterfaceSubClass == 1
+						  && conf.dfu_iface.bInterfaceProtocol == 1 && conf.dfu_iface.bAlternateSetting == 0
+						  && conf.dfu_iface.bNumEndpoints == 0,
+					  "DFU runtime interface: app-specific class, DFU subclass 1, runtime protocol 1, single alt setting");
+		constexpr static const char16_t* cstr_log						= u"Log";
+		alignas(4) constexpr static usbd_string_const<cstr_log> str_log = {};
 		constexpr static usbd_descriptors desc = {&dev, {&conf.config, 0, 0, 0}, 1, HIGH_SPEED ? &qual : nullptr};
 
 		template <class usb_t>

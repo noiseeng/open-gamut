@@ -6,6 +6,13 @@ import { firmwareName } from "./buildArgs.ts";
 
 export const JLINK_DOWNLOAD_URL = "https://www.segger.com/downloads/jlink/";
 
+export const NO_PROBE = "this module has no debug probe support; run npm run debug without --probe";
+
+export function probeTarget(target: string | undefined): string {
+  if (target === undefined) throw new Error(NO_PROBE);
+  return target;
+}
+
 export const JLINK_TOOLS = ["JLink", "JLinkRTTLogger"] as const;
 
 export interface JLinkHostSearch {

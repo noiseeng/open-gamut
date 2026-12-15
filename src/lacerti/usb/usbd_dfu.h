@@ -124,8 +124,8 @@ namespace lac
 			}
 		}
 
-		constexpr static usbd_device	dev	 = DEV;
-		constexpr static usbd_qualifier qual = {
+		alignas(4) constexpr static usbd_device dev		= DEV;
+		alignas(4) constexpr static usbd_qualifier qual = {
 			.bcdUSB				= USBD_VER_2_0,
 			.bDeviceClass		= DEV.bDeviceClass,
 			.bDeviceSubClass	= DEV.bDeviceSubClass,
@@ -136,14 +136,14 @@ namespace lac
 
 		using config_t = std::conditional_t<HAS_SD, usbd_dfu_config3, usbd_dfu_config<ALTS>>;
 
-		constexpr static config_t					 conf	  = {};
-		constexpr static const char16_t*			 cstr_if0 = layout_t::descriptor;
-		constexpr static const char16_t*			 cstr_if1 = usbd_dfu_options_descriptor<layout_t>();
-		constexpr static const char16_t*			 cstr_if2 = get_sd_descriptor();
-		constexpr static usbd_string_const<cstr_if0> str_if0  = {};
-		constexpr static usbd_string_const<cstr_if1> str_if1  = {};
-		constexpr static usbd_string_const<cstr_if2> str_if2  = {};
-		constexpr static usbd_descriptors			 desc = {&dev, {&conf.config, 0, 0, 0}, 1, HIGH_SPEED ? &qual : nullptr};
+		alignas(4) constexpr static config_t conf						= {};
+		constexpr static const char16_t* cstr_if0						= layout_t::descriptor;
+		constexpr static const char16_t* cstr_if1						= usbd_dfu_options_descriptor<layout_t>();
+		constexpr static const char16_t* cstr_if2						= get_sd_descriptor();
+		alignas(4) constexpr static usbd_string_const<cstr_if0> str_if0 = {};
+		alignas(4) constexpr static usbd_string_const<cstr_if1> str_if1 = {};
+		alignas(4) constexpr static usbd_string_const<cstr_if2> str_if2 = {};
+		constexpr static usbd_descriptors desc = {&dev, {&conf.config, 0, 0, 0}, 1, HIGH_SPEED ? &qual : nullptr};
 
 		template <class usb_t>
 		void init(usb_t& usb)

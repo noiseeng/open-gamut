@@ -133,30 +133,30 @@ namespace lac
 
 	inline const usbd_winusb_desc* get_winusb_desc()
 	{
-		static const usbd_winusb_bos  bos = {};
-		static const usbd_msos_set	  set = {};
-		static const usbd_webusb_url  url = {};
-		static const usbd_winusb_desc d	  = {(const uint8_t*)&bos,
-											 (uint16_t)sizeof(bos),
-											 (const uint8_t*)&set,
-											 (uint16_t)sizeof(set),
-											 (const uint8_t*)&url,
-											 (uint16_t)sizeof(url),
-											 MSOS_VENDOR_CODE,
-											 WEBUSB_VENDOR_CODE};
+		alignas(4) static const usbd_winusb_bos bos = {};
+		alignas(4) static const usbd_msos_set	set = {};
+		alignas(4) static const usbd_webusb_url url = {};
+		static const usbd_winusb_desc			d	= {(const uint8_t*)&bos,
+													   (uint16_t)sizeof(bos),
+													   (const uint8_t*)&set,
+													   (uint16_t)sizeof(set),
+													   (const uint8_t*)&url,
+													   (uint16_t)sizeof(url),
+													   MSOS_VENDOR_CODE,
+													   WEBUSB_VENDOR_CODE};
 		return &d;
 	}
 
 	template <auto IFACES>
 	inline const usbd_winusb_desc* get_winusb_desc_composite()
 	{
-		using set_t						 = usbd_msos_set_composite<IFACES.size()>;
-		static const usbd_winusb_bos bos = [] {
+		using set_t									= usbd_msos_set_composite<IFACES.size()>;
+		alignas(4) static const usbd_winusb_bos bos = [] {
 			usbd_winusb_bos b				   = {};
 			b.ms_wMSOSDescriptorSetTotalLength = (uint16_t)sizeof(set_t);
 			return b;
 		}();
-		static const set_t set = [] {
+		alignas(4) static const set_t set = [] {
 			set_t s = {};
 			for(size_t i = 0; i < IFACES.size(); i++)
 			{
@@ -164,15 +164,15 @@ namespace lac
 			}
 			return s;
 		}();
-		static const usbd_webusb_url  url = {};
-		static const usbd_winusb_desc d	  = {(const uint8_t*)&bos,
-											 (uint16_t)sizeof(bos),
-											 (const uint8_t*)&set,
-											 (uint16_t)sizeof(set),
-											 (const uint8_t*)&url,
-											 (uint16_t)sizeof(url),
-											 MSOS_VENDOR_CODE,
-											 WEBUSB_VENDOR_CODE};
+		alignas(4) static const usbd_webusb_url url = {};
+		static const usbd_winusb_desc			d	= {(const uint8_t*)&bos,
+													   (uint16_t)sizeof(bos),
+													   (const uint8_t*)&set,
+													   (uint16_t)sizeof(set),
+													   (const uint8_t*)&url,
+													   (uint16_t)sizeof(url),
+													   MSOS_VENDOR_CODE,
+													   WEBUSB_VENDOR_CODE};
 		return &d;
 	}
 

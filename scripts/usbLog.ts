@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { sleep } from "./usbFlash.ts";
+import { hex4, sleep } from "./usbFlash.ts";
 import type { UsbHost } from "./usbFlash.ts";
 
 const USB_CLASS_VENDOR = 0xff;
@@ -29,6 +29,7 @@ export interface LogPort {
 export interface LogFilter {
   serial?: string;
   port?: string;
+  pids?: number[];
 }
 
 export interface StreamOptions {
@@ -96,11 +97,12 @@ function serialOf(dev: USBDevice): string | undefined {
 }
 
 export function matchesFilter(
-  dev: { serial?: string; bus?: string; ports?: number[] },
+  dev: { serial?: string; bus?: string; ports?: number[]; productId?: number },
   filter: LogFilter | undefined,
 ): boolean {
   if (filter?.serial !== undefined && dev.serial?.toUpperCase() !== filter.serial.toUpperCase()) return false;
   if (filter?.port !== undefined && portPath(dev) !== filter.port) return false;
+  if (filter?.pids !== undefined && (dev.productId === undefined || !filter.pids.includes(dev.productId))) return false;
   return true;
 }
 
@@ -108,6 +110,7 @@ export function describeFilter(filter: LogFilter | undefined): string {
   const parts = [
     filter?.serial !== undefined ? `serial ${filter.serial}` : "",
     filter?.port !== undefined ? `port ${filter.port}` : "",
+    filter?.pids !== undefined ? `PID ${filter.pids.map((p) => hex4(p)).join(" or ")}` : "",
   ].filter(Boolean);
   return parts.length ? parts.join(", ") : "any";
 }
@@ -132,7 +135,8 @@ async function release(c: OpenLog): Promise<void> {
 
 async function openLog(host: UsbHost, filter: LogFilter | undefined): Promise<OpenLog | undefined> {
   for (const dev of (await host.getDevices().catch(() => [])) as LogDevice[]) {
-    if (!matchesFilter({ serial: serialOf(dev), bus: dev.bus, ports: dev.ports }, filter)) continue;
+    if (!matchesFilter({ serial: serialOf(dev), bus: dev.bus, ports: dev.ports, productId: dev.productId }, filter))
+      continue;
     let port: LogPort | undefined;
     try {
       port = findLogPort(dev.configuration ?? dev.configurations[0]);

@@ -88,12 +88,13 @@ namespace lac
 
 		void init()
 		{
-			client.context	 = this;
-			client.usb_setup = setup;
-			client.usb_recv	 = recv;
-			client.usb_sent	 = sent;
-			client.usb_reset = reset;
-			client.usb_sof	 = sof_thunk;
+			client.context	  = this;
+			client.usb_setup  = setup;
+			client.usb_recv	  = recv;
+			client.usb_sent	  = sent;
+			client.usb_reset  = reset;
+			client.usb_sof	  = sof_thunk;
+			client.usb_iso_in = iso_in;
 
 			reset();
 
@@ -117,7 +118,11 @@ namespace lac
 		void set_iso_config(uint8_t out_ep, uint8_t in_ep, uint16_t max_packet)
 		{ per.set_iso_config(out_ep, in_ep, max_packet); }
 
+		void set_iso_feedback(uint8_t ep) { per.set_iso_feedback(ep); }
+
 		void set_iso_out_streaming(bool on) { per.set_iso_out_streaming(on); }
+
+		void set_iso_in_streaming(bool on) { per.set_iso_in_streaming(on); }
 
 		void stage_iso_in(const uint8_t* data, uint32_t size) { per.stage_iso_in(data, size); }
 
@@ -313,9 +318,9 @@ namespace lac
 			per.set_rx_valid(0);
 		}
 
-		uint16_t status		  = 1;
-		uint16_t iface_status = 0;
-		uint8_t	 active_alt	  = 0;
+		alignas(4) uint16_t status		 = 1;
+		alignas(4) uint16_t iface_status = 0;
+		alignas(4) uint8_t active_alt	 = 0;
 
 		void setup_ack() { send(0, 0, 0, "desc ack"); }
 
@@ -421,7 +426,7 @@ namespace lac
 						break;
 					}
 
-					auto size = std::min(desc->config[idx]->wTotalLength, setup->get_length());
+					auto size = std::min(config_total_length(desc->config[idx]), setup->get_length());
 
 					send(0, size, (const uint8_t*)desc->config[idx], "desc conf");
 					break;
@@ -477,6 +482,12 @@ namespace lac
 			}
 		}
 
+		static uint16_t config_total_length(const usbd_config* c)
+		{
+			lac_assert(((uintptr_t)c & 3) == 0);
+			return *(const uint16_t*)__builtin_assume_aligned((const uint8_t*)c + 2, 2);
+		}
+
 		void reset_interface_toggles(uint8_t iface)
 		{
 			if(!desc || !desc->config[0])
@@ -485,7 +496,7 @@ namespace lac
 			}
 
 			const uint8_t* config	 = (const uint8_t*)desc->config[0];
-			uint32_t	   total_len = config[2] | (config[3] << 8);
+			uint32_t	   total_len = config_total_length(desc->config[0]);
 
 			bool   match_iface = false;
 			size_t off		   = 0;
@@ -618,5 +629,11 @@ namespace lac
 		static void reset(void* ctx) { ((this_t*)ctx)->reset(); }
 
 		static void sof_thunk(void* ctx) { ((this_t*)ctx)->sof(); }
+
+		static uint32_t iso_in(void* ctx, uint32_t ep, uint32_t max_size, uint8_t* data)
+		{
+			auto* self = (this_t*)ctx;
+			return self->audio.on_iso_in(self, ep, max_size, data);
+		}
 	};
 } // namespace lac

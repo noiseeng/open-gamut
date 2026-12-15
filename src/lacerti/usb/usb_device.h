@@ -30,22 +30,23 @@ namespace lac
 		using usb_per_t = typename mcu_t::usb_per_t;
 		using usb_t		= lac::usb_state<usb_per_t, usb_dfu_t, usb_audio_t>;
 
-		usb_t	usb	  = {};
-		descr_t descr = {};
+		usb_t			   usb	   = {};
+		descr_t			   descr   = {};
+		const usbd_string* product = nullptr;
 
 		void init()
 		{
-			alignas(4) constexpr static const char16_t*	   cstr_manu = u"Noise Engineering";
-			constexpr static lac::usbd_string_langid	   str_lang	 = {};
-			const static lac::usbd_string_const<cstr_manu> str_manu	 = {};
-			const static lac::usbd_string_literal<PROD>	   str_prod	 = {};
+			constexpr static const char16_t*						  cstr_manu = u"Noise Engineering";
+			alignas(4) constexpr static lac::usbd_string_langid		  str_lang	= {};
+			alignas(4) const static lac::usbd_string_const<cstr_manu> str_manu	= {};
+			alignas(4) const static lac::usbd_string_literal<PROD>	  str_prod	= {};
 
-			static uint8_t ser_buf[2 + 24 * 2];
-			ser_buf[0]			  = sizeof(ser_buf);
-			ser_buf[1]			  = lac::USBD_DESC_STRING;
-			const auto*	   uid	  = mcu_t::get_uuid();
-			const uint32_t w[3]	  = {uid->W0, uid->W1, uid->W2};
-			const char	   hexd[] = "0123456789ABCDEF";
+			alignas(4) static uint8_t ser_buf[2 + 24 * 2];
+			ser_buf[0]					 = sizeof(ser_buf);
+			ser_buf[1]					 = lac::USBD_DESC_STRING;
+			const auto*			  uid	 = mcu_t::get_uuid();
+			const uint32_t		  w[3]	 = {uid->W0, uid->W1, uid->W2};
+			static constexpr char hexd[] = "0123456789ABCDEF";
 			for(uint32_t i = 0; i < 3; i++)
 			{
 				for(uint32_t n = 0; n < 8; n++)
@@ -57,9 +58,9 @@ namespace lac
 
 			usb.set_string(lac::USBD_STRID_LANGID, str_lang.get_string());
 			usb.set_string(lac::USBD_STRID_MANU, str_manu.get_string());
-			usb.set_string(lac::USBD_STRID_PROD, str_prod.get_string());
+			usb.set_string(lac::USBD_STRID_PROD, product ? product : str_prod.get_string());
 			usb.set_string(lac::USBD_STRID_SERIAL, (const lac::usbd_string*)ser_buf);
-			usb.set_string(lac::USBD_STRID_CONFIG, str_prod.get_string());
+			usb.set_string(lac::USBD_STRID_CONFIG, product ? product : str_prod.get_string());
 
 			if constexpr(HAS_WINUSB)
 			{

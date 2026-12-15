@@ -5,26 +5,25 @@
 #pragma once
 
 #include <cstdint>
-#include <numerus/fixed.h>
 
 namespace lac
 {
 	struct hui_step
 	{
-		using ifix16_t = numerus::ifix16_t;
-
-		static constexpr ifix16_t MARGIN = ifix16_t::NTH(8);
+		static constexpr int32_t FRAC_BITS = 16;
+		static constexpr int32_t ONE	   = 1 << FRAC_BITS;
+		static constexpr int32_t MARGIN	   = ONE / 8;
 
 		int32_t step = 0;
 
 		constexpr int32_t operator()(uint16_t value, int32_t steps)
 		{
-			const ifix16_t pos	= ifix16_t{(int32_t)value} * steps;
-			const ifix16_t base = ifix16_t::from_int(step);
+			const int32_t pos  = (int32_t)value * steps;
+			const int32_t base = step * ONE;
 
-			if(step >= steps || pos < base - MARGIN || pos >= base + ifix16_t::ONE() + MARGIN)
+			if(step >= steps || pos < base - MARGIN || pos >= base + ONE + MARGIN)
 			{
-				step = pos.ifloor();
+				step = pos >> FRAC_BITS;
 			}
 
 			return step;

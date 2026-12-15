@@ -77,9 +77,13 @@ the controls.
   covers. A change to one of them while the tenor is not last returns to rounds.
 - `is_call_change` marks where a call is decided: before the end of a lead, or twice in a Stedman lead. Stedman
   on 5 working bells has singles in the middle of a six and no bobs.
-- A method or call change takes effect at the next lead; a bell count or mode change, or a reset, restarts in rounds. So does turning the length to infinite in Canon, which is what spaces the lanes apart. While `reset_gate` is high every ringer holds rounds: `place` advances, `elapsed`, `change` and `row` stay pinned; the rising edge restarts, and the falling edge restarts only if a second clock rang while held (`held_clocks >= 2`).
-- Calls are a hash of a count of call positions, so they are the same in every lane and after every restart or forced
-  return to rounds. A touch that comes round by itself at infinite length carries on counting.
-- `LENGTHS` is in rows, 0 being infinite: at infinite length nothing forces a return to rounds.
-- Canon lanes start in rounds and come in one after another: two rows per bell apart at infinite length, else a
-  quarter of the length.
+- A ringer rings rounds until `request_start`; start and stop take effect at the next row (the next handstroke in
+  tower style). It stops by itself when its row is back in rounds.
+- `bells` and `method_bells` are latched while any ringer runs; Spread then changes only `played`, which adds
+  negative (higher) bells before the row or cuts the end of it.
+- A method change takes effect at the next lead; a Maj/Min/Sym switch change restarts from rounds. A Count change
+  rebuilds lanes 2–4 from `history`, the last `HISTORY` rows of lane 1. Reset sets `place` to 0, replaying the row.
+- Calls are a hash of a count of call positions, 30% bobs and 5% singles, so they are the same in every lane.
+  `long_touch` turns them on. `plain` is the row without calls; `to_plain` jumps to it.
+- Canon lanes are `CANON_ROWS` rows apart. Length and Down/Up gate each lane to a window of `gate_count` bells
+  starting at `gate_starts[lane]`; bells outside it rest.

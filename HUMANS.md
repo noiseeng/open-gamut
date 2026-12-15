@@ -135,45 +135,54 @@ All knobs and switches left is a major triad with its octave on C.
 `ringing` plays English change ringing: every bell sounds once per row, and the order changes from row to row.
 Rounds is the bells from highest (the treble) to lowest (the tenor).
 
+A method is a sequence of rows that ends back in rounds; bobs and singles are calls that vary it and make it longer.
+
 | Control | What it does |
 |---|---|
 | Root | pitch of the tenor |
-| Spread | number of bells, 3 to 12 |
-| Length | rows before returning to rounds. At ∞ nothing forces a return |
-| Down/Up | calls, which reorder the bells: none in the center, bobs to the left, singles to the right, more often further out |
-| Maj/Min/Sym | major, minor or whole tone bells, left to right |
+| Spread | number of bells, 3 to 12. While a method runs the bells in the method stay fixed; more adds bells above the treble at the start of each row, fewer cuts bells from the end of each row |
+| Length | how many bells of each row a lane plays, from none to all. In Canon and Row only |
+| Down/Up | which bells each lane plays when Length is less than all. Centered all lanes play the same bells; right moves lane 1 toward the treble and lane 4 toward the tenor; left the opposite. In Canon and Row only |
+| Maj/Min/Sym | how the bells ring, left to right: every bell in the method; the tenor tolling last in every row; tower style, an even number of bells with a silent beat after every second row. Moving it restarts from rounds |
 | Flavor | Stedman, Plain Bob or Grandsire, left to right |
 | Count | how the lanes share the ringing: Canon, Split or Row, left to right |
-| M/M/S, Scale | CV for Maj/Min/Sym and for the method |
+| M/M/S | major, minor or whole tone bells. Major with nothing patched |
+| Scale | CV for the method |
 | In 1–4 | clocks |
-| Reset | jack or button: rounds on the next clock. A gate into the jack holds rounds while it is high; if a second clock rang while it was held, the next clock after it falls starts again from rounds, as after a reset. A pulse spanning a single clock acts as a plain reset. While held, Canon rings rounds on each lane's own clock, Split deals the rounds bells across the lanes, and Row plays the rounds chord. The button never holds |
+| Button | tap: start the method from rounds, or stop it. Hold 2 s: calls on or off, either when starting or while the method runs |
+| Reset | the next clock rings the current row again from its first bell. A reset with each row's first clock holds that row |
 | CV Out, Trig Out 1–4 | the bells |
 | LEDs 1–4 | the bell each lane last rang, red for the treble |
-| Scale LED | method: green Stedman or Plain Hunt, blue Plain Bob, red Grandsire |
+| Scale LED | method: green Stedman or Plain Hunt, blue Plain Bob, red Grandsire. Dim with calls off, bright with calls on |
 | Length LED | magenta in rounds, otherwise red and blue on alternate rows |
 
-* Canon: each lane rings every bell from its own In. Lanes 2–4 start in rounds and come in one after another, two
-  rows per bell apart at ∞ and a quarter of the Length apart otherwise. Turning Length to ∞ restarts in rounds.
-* Split: In 1 rings one set of bells, dealt to lanes 1, 2, 3, 4, 1 and so on. In 2–4 are not used.
+* Canon: each lane rings every bell from its own In, two rows behind the lane before it.
+* Split: In 1 rings one set of bells, dealt to lanes 1, 2, 3, 4, 1 and so on. In 2–4, Length and Down/Up are not
+  used.
 * Row: each clock moves a lane to the next row. Lane 1 plays the bell in first place, lane 2 second, and so on.
 
-In Row with Plain Bob each bell holds first place for two rows, so lane 1 plays its notes in pairs. In Canon with
-all lanes on one clock, lanes 2–4 match each other, in rounds, until each one comes in.
+Changing Count keeps the ringing going: in Canon lanes 2–4 pick up where lane 1 was two, four and six rows ago.
+
+The bells ring rounds until the button starts the method. It starts on the next row, and stops by itself when every
+lane is back in rounds. With calls off that is one plain course. Calls are random, mostly bobs and a few singles,
+and make the method much longer before it comes round. Turning calls off jumps to the row the method would have
+reached without them, so it comes round within the plain course.
+
+In Row with Plain Bob each bell holds first place for two rows, so lane 1 plays its notes in pairs.
 
 Stedman and Grandsire are for odd numbers of bells. With an even number the tenor covers: it rings last in every
 row while the others ring the method. Changing to one of them while the tenor is elsewhere returns to rounds.
 
 A lead is twice as many rows as there are bells in the method, or 12 rows in Stedman. Plain Bob and Grandsire
-have one call at the end of a lead: a shorter Length never reaches it, nor does a Length equal to a lead in Plain
-Bob. Stedman has two calls in a lead. On 5 bells, or 6 with the cover, it has singles but no bobs.
-With 3 bells the method is always Plain Hunt; with 4 Stedman and Grandsire play as Plain Hunt and Plain Bob is the
-full 24 rows. Neither has calls.
+have one call at the end of a lead; Stedman has two. On 5 bells, or 6 with the cover, Stedman has singles but no
+bobs. With 3 bells the method is always Plain Hunt; with 4 Stedman and Grandsire play as Plain Hunt and Plain Bob
+is the full 24 rows. Neither has calls.
 
 ### Things to try
 
-One voice playing every bell: Count left (Canon), Length ∞, Down/Up centered, nothing in the M/M/S and Scale CVs, a
-clock in In 1, pitch from CV Out 1 and gates from Trig Out 1. Each clock is one bell. Set the bells and method, then
-press the button to start in rounds. The bells come back to rounds after the rows below.
+One voice playing every bell: Count left (Canon), Maj/Min/Sym left, Length right, nothing in the M/M/S and Scale
+CVs, a clock in In 1, pitch from CV Out 1 and gates from Trig Out 1. Each clock is one bell. Set the bells and
+method, then tap the button. The method comes back to rounds and stops after the rows below.
 
 | Method | Flavor | Bells | Spread | Rows | Clocks |
 |---|---|---|---|---|---|
@@ -185,7 +194,8 @@ press the button to start in rounds. The bells come back to rounds after the row
 | Stedman Doubles with cover | left | 6 | about 35% | 60 | 360 |
 | Stedman Triples with cover | left | 8 | about 55% | 84 | 672 |
 
-Then turn Down/Up to the left for bobs or to the right for singles.
+Then hold the button for 2 s while it rings to add calls. Turn Length down and Down/Up away from the center with
+all four lanes patched for interlocking rhythms.
 
 ## Making your own firmware
 
